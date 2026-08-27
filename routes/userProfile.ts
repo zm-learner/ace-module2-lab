@@ -15,6 +15,9 @@ import * as security from '../lib/insecurity'
 import { UserModel } from '../models/user'
 import * as utils from '../lib/utils'
 
+// @ts-expect-error FIXME due to non-existing type definitions for notevil
+import { eval as safeEval } from 'notevil'
+
 const entities = new Entities()
 
 function favicon () {
@@ -58,7 +61,18 @@ export function getUserProfile () {
         if (!code) {
           throw new Error('Username is null')
         }
-        username = eval(code) // eslint-disable-line no-eval
+        const blacklist = [
+          'process', 'require', 'global', 'exec', 'spawn', 'child_process',
+          'constructor', 'prototype', '__proto__', 'Function', 'eval', 'import',
+          'fs', 'mainModule', 'module', 'system', 'window', 'document', 'this'
+        ]
+        const lowerCode = code.toLowerCase()
+        for (const item of blacklist) {
+          if (lowerCode.includes(item)) {
+            throw new Error('Blocked potentially malicious code')
+          }
+        }
+        username = safeEval(code)
       } catch (err) {
         username = '\\' + username
       }
